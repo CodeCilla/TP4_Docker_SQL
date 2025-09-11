@@ -6,6 +6,6 @@ CREATE TABLE tasks (
 );
 -- Insertion de données initiales
 INSERT INTO tasks (title, completed) VALUES
-('Task 1', FALSE),
-('Task 2', TRUE),
-('Task 3', FALSE);
+('First Task', FALSE),
+('Second Task', TRUE),
+('Third Task', FALSE);

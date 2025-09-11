@@ -1,75 +1,69 @@
+const pool = require('./config');
 const express = require('express');
 const app = express();
 const port = 3000;
 
 app.use(express.json());
 
-let tasks = [
-  { id: 1, title: 'Task 1', completed: false },
-  { id: 2, title: 'Task 2', completed: true },
-  { id: 3, title: 'Task 3', completed: false },
-];
-
-app.get('/tasks', (req, res) => {
-  res.json(tasks);
-});
-
-app.post('/tasks', (req, res) => {
-  const newTask = {
-    id: tasks.length + 1,
-    title: req.body.title,
-    completed: false,
-  };
-  if (!newTask.title) {
-    return res.status(400).json({ error: 'Title is required' });
-  }
-  tasks.push(newTask);
-  res.status(201).json(newTask);
-});
-
-app.delete('/tasks/:id', (req, res) => {
+app.get('/tasks', async (req, res) => {
   try {
-    const taskId = parseInt(req.params.id);
-
-    // Vérifier que la tâche existe
-    const task = tasks.find((t) => t.id === taskId);
-    if (!task) {
-      return res.status(404).json({ error: 'Task not found' });
-    }
-
-    // Supprimer la tâche
-    tasks = tasks.filter((t) => t.id !== taskId);
-
-    res.status(200).json({ message: 'Task deleted successfully' });
-  } catch (error) {
-    console.error(error);
+    const result = await pool.query('SELECT * FROM tasks');
+    res.json(result.rows);
+  } catch (err) {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-app.put('/tasks/:id', (req, res) => {
-  const taskId = parseInt(req.params.id);
-  const task = tasks.find((t) => t.id === taskId);
-  if (!task) {
-    return res.status(404).json({ error: 'Task not found' });
+app.post('/tasks', async (req, res) => {
+  try {
+    const result = await pool.query(
+      'INSERT INTO tasks (title) VALUES ($1) RETURNING *',
+      [req.body.title],
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: 'Internal server error' });
   }
-  task.title = req.body.title;
-  task.completed = req.body.completed;
-  res.status(200).json(task);
 });
-// ajout du patch
-app.patch('/tasks/:id/completed', (req, res) => {
-  const taskId = parseInt(req.params.id);
-  const task = tasks.find((t) => t.id === taskId);
-  if (!task) {
-    return res.status(404).json({ error: 'Task not found' });
-  }
-  if (task.completed === true) {
-    return res.status(400).json({ error: 'Task is already completed' });
-  }
 
-  task.completed = req.body.completed;
-  res.status(200).json(task);
+app.delete('/tasks/:id', async (req, res) => {
+  const taskId = parseInt(req.params.id); // convertir en nombre
+  try {
+    const result = await pool.query(
+      'DELETE FROM tasks WHERE id = $1 RETURNING *',
+      [taskId],
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: 'Tâche non trouvée' });
+    }
+
+    res.json({ message: 'Tâche supprimée', deletedTask: result.rows[0] });
+  } catch (err) {
+    console.error('Erreur DELETE:', err);
+    res.status(500).json({ error: 'Erreur serveur interne' });
+  }
+});
+
+app.put('/tasks/:id', async (req, res) => {
+  const taskId = parseInt(req.params.id);
+  const { title, completed } = req.body;
+
+  try {
+    const result = await pool.query(
+      'UPDATE tasks SET title = $1, completed = $2 WHERE id = $3 RETURNING *',
+      [title, completed, taskId],
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: 'Task not found' });
+    }
+
+    res.status(200).json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur UPDATE:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
 app.listen(port, () => {
