@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: tp4-db
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    ports:
+      - '5432:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db-init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - tp4-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d tp4_db"]
+      interval: 15s
+      timeout: 1s
+      retries: 5
+      start_period: 30s
+
+  api:
+    build: .
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: tp4_db
+      DB_USER: demo
+      DB_PASSWORD: demo
+    ports:
+      - '3000:3000'
+    depends_on:
+      - db
+
+networks:
+  tp4-network:
+    driver: bridge
+          
+
+volumes:
+  db_data:
